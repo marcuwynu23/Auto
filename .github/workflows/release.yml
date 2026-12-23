@@ -259,6 +259,21 @@ jobs:
           name: release-artifacts
           path: release-artifacts/
 
+      - name: Generate checksums
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path "release-artifacts" -File | Where-Object { $_.Name -notmatch '\.(sha512sum|sha256sum|md5sum)$' }
+          foreach ($file in $files) {
+            $sha512 = (Get-FileHash -Path $file.FullName -Algorithm SHA512).Hash.ToLower()
+            $sha256 = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash.ToLower()
+            $md5 = (Get-FileHash -Path $file.FullName -Algorithm MD5).Hash.ToLower()
+            "$sha512  $($file.Name)" | Set-Content -Path "$($file.FullName).sha512sum" -Encoding ascii
+            "$sha256  $($file.Name)" | Set-Content -Path "$($file.FullName).sha256sum" -Encoding ascii
+            "$md5  $($file.Name)" | Set-Content -Path "$($file.FullName).md5sum" -Encoding ascii
+          }
+          echo "Generated checksum files:"
+          Get-ChildItem "release-artifacts" | Select-Object Name, Length
+
       - name: Get installer filename
         id: installer
         shell: pwsh
@@ -278,6 +293,9 @@ jobs:
           files: |
             release-artifacts/auto.exe
             ${{ steps.installer.outputs.path }}
+            release-artifacts/*.sha512sum
+            release-artifacts/*.sha256sum
+            release-artifacts/*.md5sum
           tag_name: ${{ needs.setup.outputs.version }}
           name: Release ${{ needs.setup.outputs.version }}
           body: |
